@@ -1,0 +1,45 @@
+import shlex
+
+
+def parse_command(line):
+    """따옴표 안의 공백은 유지하고 명령어만 대문자로 바꿉니다."""
+    parts = shlex.split(line)
+    if not parts:
+        return "", []
+    return parts[0].upper(), parts[1:]
+
+
+def wrong_arguments(command):
+    """인자 개수가 맞지 않을 때 공통으로 사용할 오류 문구입니다."""
+    return f"(error) ERR wrong number of arguments for '{command}' command"
+
+
+def main():
+    """종료 명령이 들어올 때까지 한 줄씩 읽고 결과를 출력합니다."""
+    while True:
+        try:
+            line = input("mini-redis> ")
+        except EOFError:
+            break  # 입력이 끝나면 프로그램도 종료합니다.
+
+        if not line.strip():
+            continue
+
+        try:
+            command, args = parse_command(line)
+        except ValueError:
+            # 따옴표를 닫지 않아도 다음 명령을 받을 수 있게 합니다.
+            print("(error) ERR invalid command syntax")
+            continue
+
+        if command in ("EXIT", "QUIT"):
+            if args:
+                print(wrong_arguments(command))
+            else:
+                break
+        else:
+            print(f"(error) ERR unknown command '{command}'")
+
+
+if __name__ == "__main__":
+    main()
