@@ -88,3 +88,34 @@ class GetTest(unittest.TestCase):
         self.assertEqual(db.get("a"), '""')
         self.assertIs(db.lru.head, db.data.get("a"))
         self.assertIs(db.lru.tail, db.data.get("b"))
+
+
+class DeleteTest(unittest.TestCase):
+    def test_delete_command(self):
+        # 삭제한 키는 조회할 수 없고 다시 삭제하면 0이 나옵니다.
+        output = run_cli("SET a 1\ndel a\nGET a\nDEL a\nquit\n")
+        self.assertEqual(output, (
+            "mini-redis> OK\nmini-redis> (integer) 1\n"
+            "mini-redis> (nil)\nmini-redis> (integer) 0\nmini-redis> "
+        ))
+
+    def test_delete_arguments(self):
+        error = "mini-redis> (error) ERR wrong number of arguments for 'DEL' command\n"
+        self.assertEqual(run_cli("DEL\nDEL a b\nquit\n"), error * 2 + "mini-redis> ")
+
+    def test_delete_lru(self):
+        # 중간 키를 지워도 나머지 키의 사용 순서가 유지되어야 합니다.
+        db = MiniRedis()
+        for key in ("a", "b", "c"):
+            db.set(key, "1")
+        db.delete("b")
+        self.assertFalse(db.data.contains("b"))
+        self.assertEqual(db.data.size(), 2)
+        self.assertIs(db.lru.head, db.data.get("c"))
+        self.assertIs(db.lru.tail, db.data.get("a"))
+        self.assertIs(db.lru.head.next, db.lru.tail)
+        self.assertIs(db.lru.tail.prev, db.lru.head)
+        db.delete("a")
+        db.delete("c")
+        self.assertIsNone(db.lru.head)
+        self.assertIsNone(db.lru.tail)

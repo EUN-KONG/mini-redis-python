@@ -51,6 +51,11 @@ def main():
                 print(wrong_arguments(command))
             else:
                 print(db.get(args[0]))
+        elif command == "DEL":
+            if len(args) != 1:
+                print(wrong_arguments(command))
+            else:
+                print(db.delete(args[0]))
         else:
             print(f"(error) ERR unknown command '{command}'")
 

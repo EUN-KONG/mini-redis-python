@@ -32,3 +32,13 @@ class MiniRedis:
         self.lru.move_to_front(node)
         # 한글은 그대로 표시하고 값 안의 따옴표는 구분해서 표시합니다.
         return json.dumps(node.data[1], ensure_ascii=False)
+
+    def delete(self, key):
+        """키가 있으면 저장소와 사용 순서 목록에서 함께 삭제합니다."""
+        node = self.data.get(key)
+        if node is None:
+            return "(integer) 0"
+
+        self.data.remove(key)
+        self.lru.remove_node(node)
+        return "(integer) 1"
