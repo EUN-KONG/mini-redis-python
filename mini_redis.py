@@ -78,3 +78,15 @@ class MiniRedis:
             f"maxmemory:{self.maxmemory}\n"
             f"evicted_keys:{self.evicted_keys}"
         )
+
+    def set_maxmemory(self, value):
+        """메모리 제한을 바이트 단위로 설정합니다. 0은 무제한입니다."""
+        # 숫자가 아닌 입력이나 음수는 거부하고 기존 설정을 유지합니다.
+        if not value.isdecimal():
+            return "(error) ERR value is not an integer or out of range"
+        try:
+            self.maxmemory = int(value)
+        except ValueError:
+            # 파이썬이 변환할 수 없을 만큼 긴 숫자도 오류로 처리합니다.
+            return "(error) ERR value is not an integer or out of range"
+        return "OK"

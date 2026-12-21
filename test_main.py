@@ -216,3 +216,28 @@ class MemoryTest(unittest.TestCase):
         error = "mini-redis> (error) ERR wrong number of arguments for 'INFO' command\n"
         output = run_cli("INFO\nINFO memory extra\nINFO other\nquit\n")
         self.assertEqual(output, error * 2 + "mini-redis> (error) ERR unknown INFO section\nmini-redis> ")
+
+
+class MaxmemoryTest(unittest.TestCase):
+    def test_set_and_reset(self):
+        # 제한을 설정하고 0으로 되돌린 뒤 각각 조회합니다.
+        output = run_cli("config set MAXMEMORY 30\nINFO memory\n"
+                         "CONFIG SET maxmemory 0\nINFO memory\nquit\n")
+        self.assertEqual(output, (
+            "mini-redis> OK\nmini-redis> used_memory:0\nmaxmemory:30\nevicted_keys:0\n"
+            "mini-redis> OK\nmini-redis> used_memory:0\nmaxmemory:0\nevicted_keys:0\n"
+            "mini-redis> "
+        ))
+
+    def test_invalid_limit(self):
+        db = MiniRedis()
+        db.set_maxmemory("30")
+        for value in ("-1", "abc", "1.5", "", "1_0"):
+            self.assertEqual(db.set_maxmemory(value),
+                             "(error) ERR value is not an integer or out of range")
+            self.assertEqual(db.maxmemory, 30)
+
+    def test_config_arguments(self):
+        error = "mini-redis> (error) ERR wrong number of arguments for 'CONFIG' command\n"
+        output = run_cli("CONFIG SET maxmemory\nCONFIG SET maxmemory 5 extra\nquit\n")
+        self.assertEqual(output, error * 2 + "mini-redis> ")

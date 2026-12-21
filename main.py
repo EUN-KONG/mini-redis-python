@@ -71,6 +71,13 @@ def main():
                 print(wrong_arguments(command))
             else:
                 print(db.keys())
+        elif command == "CONFIG":
+            if len(args) != 3:
+                print(wrong_arguments(command))
+            elif args[0].upper() == "SET" and args[1].lower() == "maxmemory":
+                print(db.set_maxmemory(args[2]))
+            else:
+                print("(error) ERR unknown CONFIG option")
         elif command == "INFO":
             if len(args) != 1:
                 print(wrong_arguments(command))
