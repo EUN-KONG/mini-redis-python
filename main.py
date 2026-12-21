@@ -1,5 +1,7 @@
 import shlex
 
+from mini_redis import MiniRedis
+
 
 def parse_command(line):
     """따옴표 안의 공백은 유지하고 명령어만 대문자로 바꿉니다."""
@@ -16,6 +18,8 @@ def wrong_arguments(command):
 
 def main():
     """종료 명령이 들어올 때까지 한 줄씩 읽고 결과를 출력합니다."""
+    # 입력을 반복해도 같은 저장소를 사용합니다.
+    db = MiniRedis()
     while True:
         try:
             line = input("mini-redis> ")
@@ -37,6 +41,11 @@ def main():
                 print(wrong_arguments(command))
             else:
                 break
+        elif command == "SET":
+            if len(args) != 2:
+                print(wrong_arguments(command))
+            else:
+                print(db.set(*args))
         else:
             print(f"(error) ERR unknown command '{command}'")
 

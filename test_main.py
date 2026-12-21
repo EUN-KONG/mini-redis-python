@@ -3,6 +3,7 @@ import sys
 import unittest
 
 from main import parse_command
+from mini_redis import MiniRedis
 
 
 def run_cli(commands):
@@ -36,3 +37,31 @@ class CliTest(unittest.TestCase):
 
     def test_blank_and_eof(self):
         self.assertEqual(run_cli("  \n"), "mini-redis> mini-redis> ")
+
+    def test_set_command(self):
+        # 인자가 부족하거나 많아도 다음 명령을 계속 처리합니다.
+        output = run_cli('SET name\nSET name a b\nset name "Alice Kim"\nquit\n')
+        error = "mini-redis> (error) ERR wrong number of arguments for 'SET' command\n"
+        self.assertEqual(output, error * 2 + "mini-redis> OK\nmini-redis> ")
+
+
+class SetTest(unittest.TestCase):
+    def test_store(self):
+        db = MiniRedis()
+        self.assertEqual(db.set("이름", "김 은빈"), "OK")
+        self.assertEqual(db.data.get("이름").data, ("이름", "김 은빈"))
+        self.assertEqual(db.data.size(), 1)
+
+    def test_overwrite(self):
+        # 먼저 저장한 키를 덮어쓰면 같은 노드가 맨 앞으로 이동합니다.
+        db = MiniRedis()
+        db.set("a", "1")
+        first = db.data.get("a")
+        db.set("b", "2")
+        self.assertIs(db.lru.tail, first)
+        self.assertEqual(db.set("a", "3"), "OK")
+        self.assertEqual(db.data.size(), 2)
+        self.assertEqual(db.data.get("a").data, ("a", "3"))
+        self.assertIs(db.lru.head, first)
+        self.assertIs(first.next, db.lru.tail)
+        self.assertIs(db.lru.tail, db.data.get("b"))
