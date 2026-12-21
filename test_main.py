@@ -65,3 +65,26 @@ class SetTest(unittest.TestCase):
         self.assertIs(db.lru.head, first)
         self.assertIs(first.next, db.lru.tail)
         self.assertIs(db.lru.tail, db.data.get("b"))
+
+
+class GetTest(unittest.TestCase):
+    def test_get_command(self):
+        # 공백이 있는 한글 값과 없는 키의 출력 형식을 확인합니다.
+        output = run_cli('SET name "김 은빈"\nget name\nGET missing\nquit\n')
+        self.assertEqual(output, 'mini-redis> OK\nmini-redis> "김 은빈"\n'
+                                 'mini-redis> (nil)\nmini-redis> ')
+
+    def test_get_arguments(self):
+        error = "mini-redis> (error) ERR wrong number of arguments for 'GET' command\n"
+        self.assertEqual(run_cli("GET\nGET a b\nquit\n"), error * 2 + "mini-redis> ")
+
+    def test_get_lru(self):
+        # 조회 실패 시 순서를 유지하고 성공 시에만 맨 앞으로 옮깁니다.
+        db = MiniRedis()
+        db.set("a", "")
+        db.set("b", "2")
+        self.assertEqual(db.get("missing"), "(nil)")
+        self.assertIs(db.lru.head, db.data.get("b"))
+        self.assertEqual(db.get("a"), '""')
+        self.assertIs(db.lru.head, db.data.get("a"))
+        self.assertIs(db.lru.tail, db.data.get("b"))

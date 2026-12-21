@@ -1,3 +1,5 @@
+import json
+
 from doubly_linked_list import DoublyLinkedList
 from hash_map import HashMap
 
@@ -20,3 +22,13 @@ class MiniRedis:
             node.data = (key, value)
             self.lru.move_to_front(node)
         return "OK"
+
+    def get(self, key):
+        """키가 있을 때만 사용 순서를 갱신하고 값을 큰따옴표로 감싸 돌려줍니다."""
+        node = self.data.get(key)
+        if node is None:
+            return "(nil)"
+
+        self.lru.move_to_front(node)
+        # 한글은 그대로 표시하고 값 안의 따옴표는 구분해서 표시합니다.
+        return json.dumps(node.data[1], ensure_ascii=False)
