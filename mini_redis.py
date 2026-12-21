@@ -21,6 +21,11 @@ class MiniRedis:
 
     def set(self, key, value):
         """키와 값을 저장하고 가장 최근에 사용한 항목을 맨 앞에 둡니다."""
+        # 한 항목만으로도 제한을 넘으면 기존 데이터를 건드리지 않습니다.
+        size = entry_size(key, value)
+        if self.maxmemory > 0 and size > self.maxmemory:
+            return "(error) OOM command not allowed when used_memory > 'maxmemory'"
+
         node = self.data.get(key)
         if node is None:
             node = self.lru.insert_front((key, value))
@@ -31,7 +36,13 @@ class MiniRedis:
             self.used_memory -= entry_size(*node.data)
             node.data = (key, value)
             self.lru.move_to_front(node)
-        self.used_memory += entry_size(key, value)
+        self.used_memory += size
+
+        # 제한을 지킬 때까지 맨 뒤의 가장 오래 사용하지 않은 키부터 지웁니다.
+        while self.maxmemory > 0 and self.used_memory > self.maxmemory:
+            oldest_key = self.lru.tail.data[0]
+            self.delete(oldest_key)
+            self.evicted_keys += 1
         return "OK"
 
     def get(self, key):

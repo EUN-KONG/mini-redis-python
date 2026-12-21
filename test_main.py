@@ -241,3 +241,58 @@ class MaxmemoryTest(unittest.TestCase):
         error = "mini-redis> (error) ERR wrong number of arguments for 'CONFIG' command\n"
         output = run_cli("CONFIG SET maxmemory\nCONFIG SET maxmemory 5 extra\nquit\n")
         self.assertEqual(output, error * 2 + "mini-redis> ")
+
+
+class EvictionTest(unittest.TestCase):
+    def test_recent_read(self):
+        # 제한과 같을 때는 유지하고, 초과하면 최근에 읽은 a 대신 b를 지웁니다.
+        db = MiniRedis()
+        db.set_maxmemory("4")
+        db.set("a", "1")
+        db.set("b", "2")
+        self.assertEqual(db.evicted_keys, 0)
+        db.get("a")
+        db.set("c", "3")
+        self.assertEqual(db.get("b"), "(nil)")
+        self.assertEqual(db.get("a"), '"1"')
+        self.assertEqual(db.get("c"), '"3"')
+        self.assertEqual(db.evicted_keys, 1)
+        self.assertEqual(db.used_memory, 4)
+
+    def test_multiple_evictions(self):
+        # a를 6바이트로 덮어쓰면 나머지 두 키를 모두 지워야 합니다.
+        db = MiniRedis()
+        db.set_maxmemory("6")
+        for key in ("a", "b", "c"):
+            db.set(key, "1")
+        self.assertEqual(db.set("a", "12345"), "OK")
+        self.assertEqual(db.get("a"), '"12345"')
+        self.assertEqual(db.data.size(), 1)
+        self.assertEqual(db.used_memory, 6)
+        self.assertEqual(db.evicted_keys, 2)
+        db.set("d", "4")
+        self.assertEqual(db.evicted_keys, 3)
+
+    def test_oversized_entry(self):
+        # 한글까지 합쳐 7바이트인 항목은 저장을 거부하고 기존 순서를 지킵니다.
+        db = MiniRedis()
+        db.set_maxmemory("4")
+        db.set("a", "1")
+        db.set("b", "2")
+        for key in ("a", "c"):
+            self.assertEqual(db.set(key, "한글"),
+                             "(error) OOM command not allowed when used_memory > 'maxmemory'")
+        self.assertIs(db.lru.tail, db.data.get("a"))
+        self.assertEqual(db.get("a"), '"1"')
+        self.assertEqual(db.get("c"), "(nil)")
+        self.assertEqual(db.used_memory, 4)
+        self.assertEqual(db.evicted_keys, 0)
+
+    def test_unlimited(self):
+        db = MiniRedis()
+        db.set_maxmemory("2")
+        db.set("a", "1")
+        db.set_maxmemory("0")
+        self.assertEqual(db.set("b", "한글"), "OK")
+        self.assertEqual(db.used_memory, 9)
+        self.assertEqual(db.evicted_keys, 0)
