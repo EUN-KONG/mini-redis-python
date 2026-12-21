@@ -46,3 +46,7 @@ class MiniRedis:
     def exists(self, key):
         """사용 순서를 바꾸지 않고 키가 있으면 1, 없으면 0을 반환합니다."""
         return "(integer) 1" if self.data.contains(key) else "(integer) 0"
+
+    def dbsize(self):
+        """해시맵이 기록한 키 개수를 바로 읽어 반환합니다."""
+        return f"(integer) {self.data.size()}"

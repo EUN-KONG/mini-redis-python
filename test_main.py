@@ -143,3 +143,24 @@ class ExistsTest(unittest.TestCase):
         self.assertEqual(db.exists("missing"), "(integer) 0")
         self.assertIs(db.lru.head, db.data.get("b"))
         self.assertIs(db.lru.tail, db.data.get("a"))
+
+
+class DbsizeTest(unittest.TestCase):
+    def test_empty(self):
+        self.assertEqual(run_cli("dbsize\nquit\n"), "mini-redis> (integer) 0\nmini-redis> ")
+
+    def test_key_count(self):
+        # 같은 키를 덮어쓰면 개수가 그대로이고, 삭제하면 하나 줄어듭니다.
+        db = MiniRedis()
+        db.set("a", "1")
+        db.set("b", "2")
+        self.assertEqual(db.dbsize(), "(integer) 2")
+        db.set("a", "3")
+        self.assertEqual(db.dbsize(), "(integer) 2")
+        db.delete("a")
+        self.assertEqual(db.dbsize(), "(integer) 1")
+
+    def test_dbsize_arguments(self):
+        # DBSIZE는 키를 따로 입력받지 않습니다.
+        error = "mini-redis> (error) ERR wrong number of arguments for 'DBSIZE' command\n"
+        self.assertEqual(run_cli("DBSIZE a\nquit\n"), error + "mini-redis> ")

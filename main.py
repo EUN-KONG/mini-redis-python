@@ -61,6 +61,11 @@ def main():
                 print(wrong_arguments(command))
             else:
                 print(db.exists(args[0]))
+        elif command == "DBSIZE":
+            if args:
+                print(wrong_arguments(command))
+            else:
+                print(db.dbsize())
         else:
             print(f"(error) ERR unknown command '{command}'")
 
