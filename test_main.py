@@ -119,3 +119,27 @@ class DeleteTest(unittest.TestCase):
         db.delete("c")
         self.assertIsNone(db.lru.head)
         self.assertIsNone(db.lru.tail)
+
+
+class ExistsTest(unittest.TestCase):
+    def test_exists_command(self):
+        # 빈 문자열도 저장된 값이므로 삭제하기 전에는 1이 나옵니다.
+        output = run_cli('SET name ""\nexists name\nDEL name\nEXISTS name\nquit\n')
+        self.assertEqual(output, (
+            "mini-redis> OK\nmini-redis> (integer) 1\n"
+            "mini-redis> (integer) 1\nmini-redis> (integer) 0\nmini-redis> "
+        ))
+
+    def test_exists_arguments(self):
+        error = "mini-redis> (error) ERR wrong number of arguments for 'EXISTS' command\n"
+        self.assertEqual(run_cli("EXISTS\nEXISTS a b\nquit\n"), error * 2 + "mini-redis> ")
+
+    def test_exists_preserves_lru(self):
+        # 존재 여부만 확인하면 최근 사용 순서는 그대로입니다.
+        db = MiniRedis()
+        db.set("a", "1")
+        db.set("b", "2")
+        self.assertEqual(db.exists("a"), "(integer) 1")
+        self.assertEqual(db.exists("missing"), "(integer) 0")
+        self.assertIs(db.lru.head, db.data.get("b"))
+        self.assertIs(db.lru.tail, db.data.get("a"))

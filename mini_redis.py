@@ -42,3 +42,7 @@ class MiniRedis:
         self.data.remove(key)
         self.lru.remove_node(node)
         return "(integer) 1"
+
+    def exists(self, key):
+        """사용 순서를 바꾸지 않고 키가 있으면 1, 없으면 0을 반환합니다."""
+        return "(integer) 1" if self.data.contains(key) else "(integer) 0"
