@@ -71,6 +71,13 @@ def main():
                 print(wrong_arguments(command))
             else:
                 print(db.keys())
+        elif command == "INFO":
+            if len(args) != 1:
+                print(wrong_arguments(command))
+            elif args[0].lower() == "memory":
+                print(db.info_memory())
+            else:
+                print("(error) ERR unknown INFO section")
         else:
             print(f"(error) ERR unknown command '{command}'")
 

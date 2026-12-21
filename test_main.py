@@ -187,3 +187,32 @@ class KeysTest(unittest.TestCase):
         # 과제에서 패턴 검색은 제외하므로 인자를 받지 않습니다.
         error = "mini-redis> (error) ERR wrong number of arguments for 'KEYS' command\n"
         self.assertEqual(run_cli("KEYS *\nquit\n"), error + "mini-redis> ")
+
+
+class MemoryTest(unittest.TestCase):
+    def test_info_memory(self):
+        # 한글 한 글자는 UTF-8에서 3바이트입니다. 이름은 6, 봄은 3입니다.
+        output = run_cli("SET 이름 봄\nSET a 1\ninfo MEMORY\nquit\n")
+        self.assertEqual(output, (
+            "mini-redis> OK\nmini-redis> OK\nmini-redis> used_memory:11\n"
+            "maxmemory:0\nevicted_keys:0\nmini-redis> "
+        ))
+
+    def test_overwrite_and_delete(self):
+        db = MiniRedis()
+        self.assertEqual(db.used_memory, 0)
+        db.set("a", "1")
+        db.set("a", "한글")
+        self.assertEqual(db.used_memory, 7)
+        db.set("a", "")
+        self.assertEqual(db.used_memory, 1)
+        db.delete("a")
+        db.delete("a")
+        self.assertEqual(db.used_memory, 0)
+        # 직접 삭제한 키는 자동 제거 횟수에 포함되지 않습니다.
+        self.assertEqual(db.evicted_keys, 0)
+
+    def test_info_arguments(self):
+        error = "mini-redis> (error) ERR wrong number of arguments for 'INFO' command\n"
+        output = run_cli("INFO\nINFO memory extra\nINFO other\nquit\n")
+        self.assertEqual(output, error * 2 + "mini-redis> (error) ERR unknown INFO section\nmini-redis> ")

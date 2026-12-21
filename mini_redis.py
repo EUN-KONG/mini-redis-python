@@ -4,12 +4,20 @@ from doubly_linked_list import DoublyLinkedList
 from hash_map import HashMap
 
 
+def entry_size(key, value):
+    """키와 값이 UTF-8로 차지하는 바이트 수만 더합니다."""
+    return len(key.encode("utf-8")) + len(value.encode("utf-8"))
+
+
 class MiniRedis:
     """해시맵으로 키에 해당하는 노드를 찾고, 연결 리스트로 사용 순서를 기록합니다."""
 
     def __init__(self):
         self.data = HashMap()
         self.lru = DoublyLinkedList()
+        self.used_memory = 0
+        self.maxmemory = 0  # 0이면 메모리 제한이 없습니다.
+        self.evicted_keys = 0  # 메모리 부족으로 자동 제거된 키 개수입니다.
 
     def set(self, key, value):
         """키와 값을 저장하고 가장 최근에 사용한 항목을 맨 앞에 둡니다."""
@@ -19,8 +27,11 @@ class MiniRedis:
             self.data.put(key, node)
         else:
             # 같은 키는 기존 노드를 재사용해 중복 저장을 막습니다.
+            # 덮어쓸 때는 이전 크기를 빼야 같은 키를 두 번 세지 않습니다.
+            self.used_memory -= entry_size(*node.data)
             node.data = (key, value)
             self.lru.move_to_front(node)
+        self.used_memory += entry_size(key, value)
         return "OK"
 
     def get(self, key):
@@ -39,6 +50,7 @@ class MiniRedis:
         if node is None:
             return "(integer) 0"
 
+        self.used_memory -= entry_size(*node.data)
         self.data.remove(key)
         self.lru.remove_node(node)
         return "(integer) 1"
@@ -58,3 +70,11 @@ class MiniRedis:
             for number, key in enumerate(self.data.keys(), start=1)
         )
         return "\n".join(lines) or "(empty array)"
+
+    def info_memory(self):
+        """현재 사용량, 메모리 제한, 자동 제거된 키 개수를 표시합니다."""
+        return (
+            f"used_memory:{self.used_memory}\n"
+            f"maxmemory:{self.maxmemory}\n"
+            f"evicted_keys:{self.evicted_keys}"
+        )
