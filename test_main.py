@@ -364,3 +364,50 @@ class ExpireTest(unittest.TestCase):
         self.assertEqual(self.db.evicted_keys, 0)
         self.assertEqual(self.db.get("a"), '"1"')
         self.assertEqual(self.db.get("b"), "(nil)")
+
+
+class TtlTest(unittest.TestCase):
+    def test_ttl_command(self):
+        output = run_cli("ttl a\nSET a 1\nTTL a\nquit\n")
+        self.assertEqual(output, (
+            "mini-redis> (integer) -2\nmini-redis> OK\n"
+            "mini-redis> (integer) -1\nmini-redis> "
+        ))
+
+    def test_ttl_arguments(self):
+        error = "mini-redis> (error) ERR wrong number of arguments for 'TTL' command\n"
+        self.assertEqual(run_cli("TTL\nTTL a b\nquit\n"), error * 2 + "mini-redis> ")
+
+    @patch("mini_redis.monotonic_ns", return_value=0)
+    def test_countdown(self, clock):
+        # 1초 미만이 남은 상태와 실제 만료된 상태를 구분합니다.
+        db = MiniRedis()
+        db.set("a", "1")
+        db.expire("a", "3")
+        db.set("b", "2")
+        self.assertEqual(db.ttl("a"), "(integer) 3")
+        clock.return_value = 100_000_000
+        self.assertEqual(db.ttl("a"), "(integer) 2")
+        clock.return_value = 2_999_999_999
+        self.assertEqual(db.ttl("a"), "(integer) 0")
+        self.assertIs(db.lru.head, db.data.get("b"))
+        clock.return_value = 3_000_000_000
+        self.assertEqual(db.ttl("a"), "(integer) -2")
+        self.assertEqual(db.used_memory, 2)
+
+    def test_ttl_reset(self):
+        # 덮어쓰기, 삭제, 메모리 부족으로 제거된 키의 만료 기록을 확인합니다.
+        db = MiniRedis()
+        db.set("a", "1")
+        db.expire("a", "60")
+        db.set("a", "2")
+        self.assertEqual(db.ttl("a"), "(integer) -1")
+        db.expire("a", "60")
+        db.delete("a")
+        self.assertEqual(db.ttl("a"), "(integer) -2")
+        db.set_maxmemory("2")
+        db.set("a", "1")
+        db.expire("a", "60")
+        db.set("b", "2")
+        self.assertEqual(db.ttl("a"), "(integer) -2")
+        self.assertEqual(db.deadlines.size(), 0)

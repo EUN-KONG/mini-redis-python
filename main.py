@@ -76,6 +76,11 @@ def main():
                 print(wrong_arguments(command))
             else:
                 print(db.expire(*args))
+        elif command == "TTL":
+            if len(args) != 1:
+                print(wrong_arguments(command))
+            else:
+                print(db.ttl(args[0]))
         elif command == "CONFIG":
             if len(args) != 3:
                 print(wrong_arguments(command))

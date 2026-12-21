@@ -130,6 +130,7 @@ class MiniRedis:
             # 취소하거나 변경한 예전 예약은 새 데이터를 지우지 않도록 건너뜁니다.
             if self.deadlines.get(key) == deadline:
                 self._remove(key)
+        return now  # TTL도 만료 검사와 같은 시각을 기준으로 계산합니다.
 
     def expire(self, key, seconds):
         """키가 있으면 만료를 예약하고, 0초 이하는 바로 삭제합니다."""
@@ -152,3 +153,17 @@ class MiniRedis:
         self.deadlines.put(key, deadline)
         self.expirations.push((deadline, key))
         return "(integer) 1"
+
+    def ttl(self, key):
+        """키가 없으면 -2, 만료 예약이 없으면 -1, 그 외에는 남은 초를 반환합니다."""
+        now = self._remove_expired()
+        if not self.data.contains(key):
+            return "(integer) -2"
+
+        deadline = self.deadlines.get(key)
+        if deadline is None:
+            return "(integer) -1"
+
+        # 1초 미만의 부분을 버리므로 만료 직전에는 0초로 표시됩니다.
+        remaining = (deadline - now) // SECOND
+        return f"(integer) {remaining}"
