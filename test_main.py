@@ -164,3 +164,26 @@ class DbsizeTest(unittest.TestCase):
         # DBSIZE는 키를 따로 입력받지 않습니다.
         error = "mini-redis> (error) ERR wrong number of arguments for 'DBSIZE' command\n"
         self.assertEqual(run_cli("DBSIZE a\nquit\n"), error + "mini-redis> ")
+
+
+class KeysTest(unittest.TestCase):
+    def test_empty(self):
+        self.assertEqual(run_cli("keys\nquit\n"), "mini-redis> (empty array)\nmini-redis> ")
+
+    def test_key_list(self):
+        # 덮어쓴 키는 한 번만 나오고 삭제한 키는 빠져야 합니다.
+        db = MiniRedis()
+        db.set("이름", "Alice")
+        db.set("a", "1")
+        db.set("i", "2")
+        db.set("a", "3")
+        db.delete("i")
+        lines = db.keys().splitlines()
+        # 키 순서와 관계없이 번호와 키 이름을 확인합니다.
+        self.assertEqual([line[:3] for line in lines], ["1. ", "2. "])
+        self.assertEqual(sorted(line[3:] for line in lines), ['"a"', '"이름"'])
+
+    def test_keys_arguments(self):
+        # 과제에서 패턴 검색은 제외하므로 인자를 받지 않습니다.
+        error = "mini-redis> (error) ERR wrong number of arguments for 'KEYS' command\n"
+        self.assertEqual(run_cli("KEYS *\nquit\n"), error + "mini-redis> ")

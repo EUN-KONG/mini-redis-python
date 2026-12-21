@@ -50,3 +50,11 @@ class MiniRedis:
     def dbsize(self):
         """해시맵이 기록한 키 개수를 바로 읽어 반환합니다."""
         return f"(integer) {self.data.size()}"
+
+    def keys(self):
+        """저장된 키에 1부터 번호를 붙여 한 줄에 하나씩 표시합니다."""
+        lines = (
+            f"{number}. {json.dumps(key, ensure_ascii=False)}"
+            for number, key in enumerate(self.data.keys(), start=1)
+        )
+        return "\n".join(lines) or "(empty array)"
