@@ -71,6 +71,11 @@ def main():
                 print(wrong_arguments(command))
             else:
                 print(db.keys())
+        elif command == "EXPIRE":
+            if len(args) != 2:
+                print(wrong_arguments(command))
+            else:
+                print(db.expire(*args))
         elif command == "CONFIG":
             if len(args) != 3:
                 print(wrong_arguments(command))

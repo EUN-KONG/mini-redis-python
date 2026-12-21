@@ -1,6 +1,7 @@
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 from main import parse_command
 from mini_redis import MiniRedis
@@ -296,3 +297,70 @@ class EvictionTest(unittest.TestCase):
         self.assertEqual(db.set("b", "한글"), "OK")
         self.assertEqual(db.used_memory, 9)
         self.assertEqual(db.evicted_keys, 0)
+
+
+class ExpireTest(unittest.TestCase):
+    def setUp(self):
+        # 실제로 기다리지 않고 원하는 시각에 만료되는지 검사합니다.
+        clock = patch("mini_redis.monotonic_ns", return_value=0)
+        self.now = clock.start()
+        self.addCleanup(clock.stop)
+        self.db = MiniRedis()
+        self.db.set("a", "1")
+
+    def test_expire_command(self):
+        output = run_cli("EXPIRE a 1\nSET a 1\nexpire a 0\nGET a\nquit\n")
+        self.assertEqual(output, (
+            "mini-redis> (integer) 0\nmini-redis> OK\n"
+            "mini-redis> (integer) 1\nmini-redis> (nil)\nmini-redis> "
+        ))
+        self.assertEqual(self.db.expire("a", "-1"), "(integer) 1")
+        self.assertEqual(self.db.dbsize(), "(integer) 0")
+
+    def test_errors(self):
+        output = run_cli("EXPIRE a\nEXPIRE a abc\nquit\n")
+        self.assertEqual(output, (
+            "mini-redis> (error) ERR wrong number of arguments for 'EXPIRE' command\n"
+            "mini-redis> (error) ERR value is not an integer or out of range\nmini-redis> "
+        ))
+
+    def test_deadline(self):
+        self.assertEqual(self.db.expire("a", "1"), "(integer) 1")
+        self.now.return_value = 999_999_999
+        self.assertEqual(self.db.get("a"), '"1"')
+        self.now.return_value = 1_000_000_000
+        self.assertEqual(self.db.get("a"), "(nil)")
+        self.assertIsNone(self.db.lru.head)
+        self.assertEqual(self.db.deadlines.size(), 0)
+        self.assertEqual(self.db.used_memory, 0)
+        self.assertEqual(self.db.evicted_keys, 0)
+
+    def test_reschedule(self):
+        self.db.expire("a", "1")
+        self.db.expire("a", "2")
+        self.now.return_value = 1_000_000_000
+        self.assertEqual(self.db.exists("a"), "(integer) 1")
+        self.now.return_value = 2_000_000_000
+        self.assertEqual(self.db.keys(), "(empty array)")
+
+    def test_reuse_keys(self):
+        # 덮어쓰기와 삭제 후 재저장 모두 이전 예약의 영향을 받지 않습니다.
+        self.db.set("b", "2")
+        self.db.expire("a", "1")
+        self.db.expire("b", "1")
+        self.db.delete("b")
+        self.db.set("a", "3")
+        self.db.set("b", "4")
+        self.now.return_value = 1_000_000_000
+        self.assertEqual(self.db.dbsize(), "(integer) 2")
+
+    def test_expire_before_eviction(self):
+        # 최근 키가 이미 만료됐다면 오래된 키를 자동 제거할 필요가 없습니다.
+        self.db.set_maxmemory("4")
+        self.db.set("b", "2")
+        self.db.expire("b", "1")
+        self.now.return_value = 1_000_000_000
+        self.db.set("c", "3")
+        self.assertEqual(self.db.evicted_keys, 0)
+        self.assertEqual(self.db.get("a"), '"1"')
+        self.assertEqual(self.db.get("b"), "(nil)")
